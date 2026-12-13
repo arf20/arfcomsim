@@ -29,13 +29,14 @@
 
 void read_product_file(const char *fname, econ_t *e)
 {
-    /* pid,pname,unit_short,unit_long */
+    /* pid,pname,unit_short */
 
     char line[256];
 
     FILE *file = fopen(fname, "r");
 
     while (fgets(line, 256, file)) {
+        line[strlen(line) - 1] = '\0';
         uint32_t pid = atoi(strtok(line, ","));
         char *pname = strdup(strtok(NULL, ","));
         char *uname = strdup(strtok(NULL, ","));
@@ -48,11 +49,38 @@ void read_product_file(const char *fname, econ_t *e)
 
         econ_product_new(e, pid, pname, uid);
     }
+
+    fclose(file);
 }
 
 void read_io_file(const char *fname, econ_t *e)
 {
-    /* iid,iname,direct_labour_h,{(pid,qty);(pid,qty)},output_gross,output_net,labour_content */
+    /* iid,output_pid,direct_labour,{(pid,qty);(pid,qty)},output_gross,output_net,labour_content */
+
+    char line[4096];
+
+    FILE *file = fopen(fname, "r");
+
+    while (fgets(line, 256, file)) {
+        line[strlen(line) - 1] = '\0';
+        uint32_t iid = atoi(strtok(line, ","));
+        uint32_t output_pid = atoi(strtok(line, ","));
+        float direct_labour = atof(strtok(line, ","));
+        char *inputs_str = strtok(line, ",");
+        float output_gross = atof(strtok(line, ","));
+        float output_net = atof(strtok(line, ","));
+        float labour_content = atof(strtok(line, ","));
+
+        uint32_t uid = econ_find_unit(uname);
+        if (uid == -1) {
+            fprintf(stderr, "error reading product: unknown unit %s\n", uname);
+            return;
+        }
+
+        econ_product_new(e, pid, pname, uid);
+    }
+
+    fclose(file);
 }
 
 void compute_labour_content()
