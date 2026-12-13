@@ -18,4 +18,6 @@
  - [Desperation March - Teto](https://www.youtube.com/watch?v=K31UFikhR5w)
  - [Arbeitslosenmarsch](https://www.youtube.com/watch?v=6KFVVKFxr60)
  - [March of the Union of Socialist Eurasia](https://www.youtube.com/watch?v=55vZvYdjX70)
+ - [The Hunt for Red October](https://www.youtube.com/watch?v=YEt41bYQBgE)
+ - [Polyushko Polye](https://www.youtube.com/watch?v=f5ebQNE8EaE)
 

@@ -54,8 +54,7 @@ typedef struct {
 
 typedef struct {
     product_t  *product;
-    float       quant_gross;
-    float       quant_net; /* opt - for outputs */
+    float       quant;
 } quantity_t;
 
 typedef struct {
@@ -66,7 +65,8 @@ typedef struct {
     quantity_t *inputs;
     size_t      inputs_size, inputs_capacity;
     /* output */
-    quantity_t  output;
+    quantity_t  output_gross;
+    quantity_t  output_net;
 
     float       labour_content; /* labour cost per unit */
 } industry_io_t;
@@ -74,12 +74,14 @@ typedef struct {
 typedef struct {
     product_t      *products;
     size_t          products_size, products_capacity;
-    industry_io_t  *industries;
+    industry_io_t  *industries; /* io-table */
     size_t          industries_size, industries_capacity;
 
     float           workweek_hours;
 } econ_t;
 
+
+uint32_t econ_find_unit(const char *name_short);
 
 econ_t *econ_new(uint32_t workweek_hours);
 

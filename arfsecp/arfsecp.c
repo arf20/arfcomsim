@@ -20,17 +20,43 @@
 
 */
 
-#include <econ.h>
+#include <libsecalc.h>
 
 #include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
 
-int main()
+
+void read_product_file(const char *fname, econ_t *e)
 {
-    printf("arfcomsim socialist economic simulator\n"
-        "Copyright (C) 2026  Angel Ruiz Fernandez <arf20@arf20.com>\n"
-        "This is free software, and you are welcome to redistribute it\n"
-        "under the conditions of the GNU General Publishing License version 3;\n\n");
+    /* pid,pname,unit_short,unit_long */
 
+    char line[256];
+
+    FILE *file = fopen(fname, "r");
+
+    while (fgets(line, 256, file)) {
+        uint32_t pid = atoi(strtok(line, ","));
+        char *pname = strdup(strtok(NULL, ","));
+        char *uname = strdup(strtok(NULL, ","));
+
+        uint32_t uid = econ_find_unit(uname);
+        if (uid == -1) {
+            fprintf(stderr, "error reading product: unknown unit %s\n", uname);
+            return;
+        }
+
+        econ_product_new(e, pid, pname, uid);
+    }
+}
+
+void read_io_file(const char *fname, econ_t *e)
+{
+    /* iid,iname,direct_labour_h,{(pid,qty);(pid,qty)},output_gross,output_net,labour_content */
+}
+
+void compute_labour_content()
+{
     econ_t *econ = econ_new(35);
 
     product_t *prod_bread, *prod_oil;
@@ -78,5 +104,39 @@ int main()
             econ->industries[i].output.product->unit->name_short);
 
     econ_destroy(econ);
+}
+
+
+void usage(char *argv0)
+{
+    printf("usage: %s <command> [args...]\n\n"
+           "commands:\n"
+           "  compute labour-content <io-file>:     compute labour content per product unit\n",
+        argv0);
+}
+
+int main(int argc, char **argv)
+{
+    printf("arfsecp socialist economic calculation program\n"
+        "Copyright (C) 2026  Angel Ruiz Fernandez <arf20@arf20.com>\n"
+        "This is free software, and you are welcome to redistribute it\n"
+        "under the conditions of the GNU General Publishing License version 3;\n\n");
+
+    if (argc < 2) {
+        usage(argv[0]);
+        return -1;
+    } else if (argc > 2) {
+        if (strcmp(argv[1], "compute")) {
+            if (strcmp(argv[1], "labour-content")) {
+                compute_labour_content();
+            } else {
+                usage(argv[0]);
+                return -1;
+            }
+        } else {
+            usage(argv[0]);
+            return -1;
+        }
+    }
 }
 

@@ -20,7 +20,7 @@
 
 */
 
-#include "econ.h"
+#include "libsecalc.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -31,13 +31,22 @@
 
 const unit_t units[] = {
     { UNIT_METER,       "meter",        "m" },
-    { UNIT_METER_SQ,    "square meter", "m²" },
-    { UNIT_METER_CU,    "cubic meter",  "m³" },
+    { UNIT_METER_SQ,    "square meter", "m2" },
+    { UNIT_METER_CU,    "cubic meter",  "m3" },
     { UNIT_KILOGRAM,    "kilogram",     "kg" },
     { UNIT_LITER,       "liter",        "l" },
-    { UNIT_TON,         "metric ton",   "tn" }, /* metric */
+    { UNIT_TON,         "metric ton",   "t" }, /* metric */
     { UNIT_UNITS,       "units",        "uds" }
 };
+
+
+uint32_t econ_find_unit(const char *name_short)
+{
+    for (size_t i = 0; i < sizeof(units) / sizeof(unit_t); i++)
+        if (strcmp(name_short, units[i].name_short) == 0)
+            return units[i].id;
+    return -1;
+}
 
 
 econ_t *econ_new(uint32_t workweek_hours)
