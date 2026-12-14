@@ -6,11 +6,19 @@
 
 ## Product Description Table (PDT)
 
+```
+pid,pname,unit_short
+```
+
  - pid: product id
  - pname: product name
  - unit: unit short name
 
 ## Input-Output Table (IOT)
+
+```
+iid,output_pid,direct_labour,{(pid$qty);(pid$qty)},output_gross,output_net,labour_content
+```
 
  - iid: industry id
  - output_pid: output product id

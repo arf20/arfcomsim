@@ -29,14 +29,11 @@ typedef enum {
     UNIT_KILOGRAM,
     UNIT_LITER,
     UNIT_TON, /* metric */
-    UNIT_UNITS
-} unit_id_t;
-
-typedef enum {
+    UNIT_UNITS,
+    /* labour units */
     LABOUR_WORKERS_WEEK,
     LABOUR_WORK_HOURS
-} labour_unit_t;
-
+} unit_id_t;
 
 typedef struct {
     uint32_t    id;
@@ -68,7 +65,7 @@ typedef struct {
     quantity_t  output_gross;
     quantity_t  output_net;
 
-    float       labour_content; /* labour cost per unit */
+    float       labour_content; /* labour cost in work units per output units */
 } industry_io_t;
 
 typedef struct {
@@ -89,17 +86,15 @@ void econ_destroy(econ_t *econ);
 
 product_t *econ_product_new(econ_t *econ, uint32_t id, const char *name,
     uint32_t unit_id);
+product_t *econ_product_get(econ_t *econ, uint32_t pid);
 
-industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name, 
-    uint32_t direct_labour, labour_unit_t labour_unit);
+industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name,
+    uint32_t direct_labour, unit_id_t labour_unit, product_t *output_prod);
 
 quantity_t *econ_industry_input_add(industry_io_t *ind, product_t *product,
     uint32_t quant);
 
-void econ_industry_output_add(industry_io_t *ind, product_t *product,
-    uint32_t quant_gross, uint32_t quant_net);
-
-float econ_labour_total(econ_t *econ, labour_unit_t unit);
+float econ_labour_total(const econ_t *econ, unit_id_t unit);
 
 int econ_labour_content_solve(econ_t *econ, uint32_t precision);
 int econ_labour_content_solve2(econ_t *econ, uint32_t precision);

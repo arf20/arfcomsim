@@ -36,7 +36,10 @@ const unit_t units[] = {
     { UNIT_KILOGRAM,    "kilogram",     "kg" },
     { UNIT_LITER,       "liter",        "l" },
     { UNIT_TON,         "metric ton",   "t" }, /* metric */
-    { UNIT_UNITS,       "units",        "uds" }
+    { UNIT_UNITS,       "units",        "uds" },
+    /* labour units */
+    { LABOUR_WORKERS_WEEK, "people-week", "pw" },
+    { LABOUR_WORK_HOURS, "work-hours",  "wh" }
 };
 
 
@@ -92,8 +95,16 @@ product_t *econ_product_new(econ_t *econ, uint32_t id, const char *name,
     return &econ->products[econ->products_size++];
 }
 
-industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name, 
-    uint32_t direct_labour, labour_unit_t labour_unit)
+product_t *econ_product_get(econ_t *econ, uint32_t pid)
+{
+    for (size_t i = 0; i < econ->products_size; i++)
+        if (econ->products[i].id == pid)
+            return &econ->products[i];
+    return NULL;
+}
+
+industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name,
+    uint32_t direct_labour, unit_id_t labour_unit, product_t *output_prod)
 {
     if (econ->industries_size + 1 > econ->industries_capacity) {
         econ->industries_capacity *= 2;
@@ -111,6 +122,9 @@ industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name,
     }
     econ->industries[econ->industries_size].labour_direct = direct_labour;
 
+    econ->industries[econ->industries_size].output_gross.product = output_prod;
+    econ->industries[econ->industries_size].output_net.product = output_prod;
+
     return &econ->industries[econ->industries_size++];
 }
 
@@ -124,20 +138,12 @@ quantity_t *econ_industry_input_add(industry_io_t *ind, product_t *product,
     }
 
     ind->inputs[ind->inputs_size].product = product;
-    ind->inputs[ind->inputs_size].quant_gross = quant;
+    ind->inputs[ind->inputs_size].quant = quant;
 
     return &ind->inputs[ind->inputs_size++];
 }
 
-void econ_industry_output_add(industry_io_t *ind, product_t *product,
-    uint32_t quant_gross, uint32_t quant_net)
-{
-    ind->output.product = product;
-    ind->output.quant_gross = quant_gross;
-    ind->output.quant_net = quant_net;
-}
-
-float econ_labour_total(econ_t *econ, labour_unit_t unit)
+float econ_labour_total(const econ_t *econ, unit_id_t unit)
 {
     float l = 0;
     for (int i = 0; i < econ->industries_size; i++)
@@ -146,6 +152,7 @@ float econ_labour_total(econ_t *econ, labour_unit_t unit)
     switch (unit) {
         case LABOUR_WORKERS_WEEK: return l;
         case LABOUR_WORK_HOURS: return l * econ->workweek_hours;
+        default: return 0.0f;
     }
 }
 
@@ -166,19 +173,19 @@ int econ_labour_content_solve(econ_t *econ, uint32_t precision) {
 
     /* init */
     for (int i = 0; i < N; i++) {
-        (*x)[econ->industries[i].output.product->id] = econ->industries[i].labour_direct;
+        (*x)[econ->industries[i].output_gross.product->id] = econ->industries[i].labour_direct;
 
         for(int j = 0; j < econ->industries[i].inputs_size; j++) {
-            (*M)[econ->industries[i].output.product->id]
+            (*M)[econ->industries[i].output_gross.product->id]
                 [econ->industries[i].inputs[j].product->id] =
-                    econ->industries[i].inputs[j].quant_gross;
+                    econ->industries[i].inputs[j].quant;
         }
 
-        (*M)[econ->industries[i].output.product->id]
-            [econ->industries[i].output.product->id] -=
-                econ->industries[i].output.quant_gross;
+        (*M)[econ->industries[i].output_gross.product->id]
+            [econ->industries[i].output_gross.product->id] -=
+                econ->industries[i].output_gross.quant;
 
-        (*b)[econ->industries[i].output.product->id] =
+        (*b)[econ->industries[i].output_gross.product->id] =
             -econ->industries[i].labour_direct;
     }
 
@@ -231,17 +238,17 @@ int econ_labour_content_solve2(econ_t *econ, uint32_t precision) {
             float self_input = 0.0f;
 
             for (int j = 0; j < econ->industries[i].inputs_size; j++) {
-                if (econ->industries[i].output.product->id !=
+                if (econ->industries[i].output_gross.product->id !=
                     econ->industries[i].inputs[j].product->id)
                 {
-                    s += econ->industries[i].inputs[j].quant_gross *
+                    s += econ->industries[i].inputs[j].quant*
                         econ->industries[econ->industries[i].inputs[j].product->id].labour_content;
                 } else {
-                    self_input = econ->industries[i].inputs[j].quant_gross;
+                    self_input = econ->industries[i].inputs[j].quant;
                 }
             }
 
-            self_input -= econ->industries[i].output.quant_gross;
+            self_input -= econ->industries[i].output_gross.quant;
 
             float xp = (1.0f / self_input) *
                 (-econ->industries[i].labour_direct - s);
