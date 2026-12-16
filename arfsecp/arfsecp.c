@@ -33,7 +33,7 @@ int read_product_file(const char *fname, econ_t *e)
     /* pid,pname,unit_short */
 
     char line[256];
-    size_t line_count = 1;
+    size_t line_count = 0;
 
     FILE *file = fopen(fname, "r");
     if (!file) {
@@ -43,11 +43,10 @@ int read_product_file(const char *fname, econ_t *e)
 
     while (fgets(line, 256, file)) {
         line[strlen(line) - 1] = '\0';
-        uint32_t pid = atoi(strtok(line, ","));
-        char *pname = strdup(strtok(NULL, ","));
+        char *pname = strdup(strtok(line, ","));
         char *uname = strdup(strtok(NULL, ","));
 
-        if (pid == 0 || !pname || !uname) {
+        if (!pname || !uname) {
             fprintf(stderr, "pdt:%ld: invalid line\n", line_count);
             return -1;
         }
@@ -58,7 +57,7 @@ int read_product_file(const char *fname, econ_t *e)
             return -1;
         }
 
-        econ_product_new(e, pid, pname, uid);
+        econ_product_new(e, line_count, pname, uid);
         line_count++;
     }
 
@@ -69,10 +68,10 @@ int read_product_file(const char *fname, econ_t *e)
 
 int read_io_file(const char *fname, econ_t *e)
 {
-    /* iid,output_pid,direct_labour,{(pid$qty);(pid$qty)},output_gross,output_net,labour_content */
+    /* direct_labour,{(pid$qty);(pid$qty)},output_gross,output_net,labour_content */
 
     char line[4096];
-    size_t line_count = 1;
+    size_t line_count = 0;
 
     FILE *file = fopen(fname, "r");
     if (!file) {
@@ -80,29 +79,27 @@ int read_io_file(const char *fname, econ_t *e)
         return -1;
     }
 
-    while (fgets(line, 256, file)) {
+    while (fgets(line, 4096, file)) {
         line[strlen(line) - 1] = '\0';
-        uint32_t iid = atoll(strtok(line, ","));
-        uint32_t output_pid = atoll(strtok(NULL, ","));
-        float direct_labour = atof(strtok(NULL, ","));
+        float direct_labour = atof(strtok(line, ","));
         char *inputs_str = strtok(NULL, ",");
         float output_gross = atof(strtok(NULL, ","));
         float output_net = atof(strtok(NULL, ","));
         float labour_content = atof(strtok(NULL, ","));
 
-        if (iid == 0 || output_pid == 0 || !inputs_str) {
+        if (!inputs_str) {
             fprintf(stderr, "iot:%ld: invalid line\n", line_count);
             return -1;
         }
 
-        product_t *output_product = econ_product_get(e, output_pid);
+        product_t *output_product = econ_product_get(e, line_count);
 
         if (!output_product) {
-            fprintf(stderr, "iot:%ld: unknown product %d\n", line_count, output_pid);
+            fprintf(stderr, "iot:%ld: unknown product %ld\n", line_count, line_count);
             return -1;
         }
 
-        industry_io_t *ind = econ_industry_new(e, iid,
+        industry_io_t *ind = econ_industry_new(e, line_count,
             strdup(output_product->name), direct_labour,
             LABOUR_WORKERS_WEEK, output_product);
 
@@ -176,54 +173,39 @@ void print_industries(const econ_t *e)
     printf("  industries[%ld]:\n", e->industries_size);
     for (int i = 0; i < e->industries_size; i++) {
         printf("    %d: %s\n", e->industries[i].id, e->industries[i].name);
-        printf("      input employs %.2f people-week\n",
+        printf("      input employs %.2f workers-week\n",
             e->industries[i].labour_direct);
         for (int j = 0; j < e->industries[i].inputs_size; j++)
             printf("      input uses %s quantity %.2f %s\n",
                 e->industries[i].inputs[j].product->name,
                 e->industries[i].inputs[j].quant,
                 e->industries[i].inputs[j].product->unit->name_short);
-        printf("      output produces %s quantity %.2f gross %.2f net %s\n",
+        printf("      output produces %s quantity %.2f gross %.2f net %s at price %.2f hours/%s\n",
             e->industries[i].output_gross.product->name,
             e->industries[i].output_gross.quant,
             e->industries[i].output_net.quant,
+            e->industries[i].output_gross.product->unit->name_short,
+            e->industries[i].labour_content,
             e->industries[i].output_gross.product->unit->name_short);
     }
 }
 
-void print_labour_content(const econ_t *e)
+void print_labour_content(const econ_t *e, unit_id_t labour_u)
 {
-    printf("  products[%ld]:\n", e->industries_size);
+    printf("labour contents[%ld]:\n", e->industries_size);
     for (int i = 0; i < e->industries_size; i++)
-        printf("  %s: %.2f hours/%s\n",
+        printf("  %-16s: %.2f %s/%s\n",
             e->industries[i].output_gross.product->name,
-            e->workweek_hours * e->industries[i].labour_content,
+            labour_u == LABOUR_WORK_HOURS ?
+                e->workweek_hours * e->industries[i].labour_content :
+                e->industries[i].labour_content,
+            units[labour_u].name_long,
             e->industries[i].output_gross.product->unit->name_short);
 }
 
 void compute_labour_content(const char *pfile, const char *iofile)
 {
     econ_t *econ = econ_new(35);
-
-#if 0
-    product_t *prod_bread, *prod_oil;
-    prod_bread = econ_product_new(econ, 0, "bread", UNIT_UNITS);
-    prod_oil = econ_product_new(econ, 0, "oil", UNIT_METER_CU);
-
-    industry_io_t *ind_bread, *ind_oil;
-    ind_bread = econ_industry_new(econ, 0, "bread", 2000, LABOUR_WORKERS_WEEK,
-        prod_bread);
-    econ_industry_input_add(ind_bread, prod_oil, 2000);
-    ind_bread->output_gross.quant = 40000;
-    ind_bread->output_net.quant = 40000;
-
-    ind_oil = econ_industry_new(econ, 0, "oil", 1000, LABOUR_WORKERS_WEEK,
-        prod_oil);
-    econ_industry_input_add(ind_oil, prod_oil, 500);
-    ind_oil->output_gross.quant = 3000;
-    ind_oil->output_net.quant = 500;
-
-#endif
 
     if (read_product_file(pfile, econ) < 0)
         return;
@@ -234,14 +216,11 @@ void compute_labour_content(const char *pfile, const char *iofile)
     print_products(econ);
     print_industries(econ);
 
+    printf("\ncomputing labour contents...\n");
     int iter = econ_labour_content_solve2(econ, 3);
+    printf("converged in %d iterations\n\n", iter);
 
-    printf("\nconverged in %d iterations\n", iter);
-    for (int i = 0; i < econ->industries_size; i++)
-        printf("  %-16s: %.2f hours/%s\n",
-            econ->industries[i].output_gross.product->name,
-            /*econ->workweek_hours * */econ->industries[i].labour_content,
-            econ->industries[i].output_gross.product->unit->name_short);
+    print_labour_content(econ, LABOUR_WORKERS_WEEK);
 
     econ_destroy(econ);
 }

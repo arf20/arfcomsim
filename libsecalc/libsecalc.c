@@ -38,7 +38,7 @@ const unit_t units[] = {
     { UNIT_TON,         "metric ton",   "t" }, /* metric */
     { UNIT_UNITS,       "units",        "uds" },
     /* labour units */
-    { LABOUR_WORKERS_WEEK, "people-week", "pw" },
+    { LABOUR_WORKERS_WEEK, "workers-week", "ww" },
     { LABOUR_WORK_HOURS, "work-hours",  "wh" }
 };
 
@@ -88,7 +88,12 @@ product_t *econ_product_new(econ_t *econ, uint32_t id, const char *name,
             econ->products_capacity * sizeof(product_t));
     }
 
-    econ->products[econ->products_size].id = id ? id : econ->products_size;
+    if (econ->products_size != id) {
+        /* must tbe in order */
+        return NULL;
+    }
+
+    econ->products[econ->products_size].id = id;
     econ->products[econ->products_size].name = strdup(name);
     econ->products[econ->products_size].unit = &units[unit_id];
 
@@ -104,7 +109,7 @@ product_t *econ_product_get(econ_t *econ, uint32_t pid)
 }
 
 industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name,
-    uint32_t direct_labour, unit_id_t labour_unit, product_t *output_prod)
+    float direct_labour, unit_id_t labour_unit, product_t *output_prod)
 {
     if (econ->industries_size + 1 > econ->industries_capacity) {
         econ->industries_capacity *= 2;
@@ -112,13 +117,18 @@ industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name,
             econ->industries_capacity * sizeof(product_t));
     }
 
-    econ->industries[econ->industries_size].id =
-        id ? id : econ->industries_size;
+    if (econ->industries_size != id) {
+        /* must tbe in order */
+        return NULL;
+    }
+
+    econ->industries[econ->industries_size].id = id;
     econ->industries[econ->industries_size].name = strdup(name);
 
     switch (labour_unit) {
         case LABOUR_WORKERS_WEEK: break;
         case LABOUR_WORK_HOURS: direct_labour /= econ->workweek_hours;
+        default: break;
     }
     econ->industries[econ->industries_size].labour_direct = direct_labour;
 
@@ -228,9 +238,11 @@ int econ_labour_content_solve2(econ_t *econ, uint32_t precision) {
 
     /* solve */
     int converged = 0, iter = 0;
+    float avg_error = 0.0f;
 
     while (!converged) {
         converged = 1;
+        avg_error = 0.0f;
 
         for (int i = 0; i < econ->industries_size; i++) {
             float s = 0.0f;
@@ -252,10 +264,16 @@ int econ_labour_content_solve2(econ_t *econ, uint32_t precision) {
 
             float xp = (1.0f / self_input) *
                 (-econ->industries[i].labour_direct - s);
-            converged &= fabsf(econ->industries[i].labour_content - xp) < e;
+            float error = fabsf(econ->industries[i].labour_content - xp);
+            converged &= error < e;
+            avg_error += error;
             econ->industries[i].labour_content = xp;
+
         }
 
+        avg_error /= econ->industries_size;
+
+        printf(" iter=%d error=%f\n", iter, avg_error);
         iter++;
     }
 

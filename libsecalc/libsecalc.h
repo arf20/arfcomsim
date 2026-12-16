@@ -58,14 +58,14 @@ typedef struct {
     uint32_t    id;
     char       *name;
     /* input */
-    float       labour_direct;
+    float       labour_direct;  /* work-hours */
     quantity_t *inputs;
     size_t      inputs_size, inputs_capacity;
     /* output */
     quantity_t  output_gross;
     quantity_t  output_net;
 
-    float       labour_content; /* labour cost in work units per output units */
+    float       labour_content; /* labour cost in workers-week per output units */
 } industry_io_t;
 
 typedef struct {
@@ -89,7 +89,7 @@ product_t *econ_product_new(econ_t *econ, uint32_t id, const char *name,
 product_t *econ_product_get(econ_t *econ, uint32_t pid);
 
 industry_io_t *econ_industry_new(econ_t *econ, uint32_t id, const char *name,
-    uint32_t direct_labour, unit_id_t labour_unit, product_t *output_prod);
+    float direct_labour, unit_id_t labour_unit, product_t *output_prod);
 
 quantity_t *econ_industry_input_add(industry_io_t *ind, product_t *product,
     uint32_t quant);
